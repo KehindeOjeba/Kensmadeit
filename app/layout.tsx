@@ -11,6 +11,11 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: "Kensmadeit",
   description: "Handmade footwear and fashion",
+  icons: {
+    icon: "/kensmadeit-logo.png",
+    shortcut: "/kensmadeit-logo.png",
+    apple: "/kensmadeit-logo.png",
+  },
 };
 
 export default function RootLayout({

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+import Image from 'next/image'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ interface Product {
   isActive: boolean;
   categoryId: string;
   createdAt: string;
+  additionalInfo?: string;
 }
 
 interface CategoryOption {
@@ -61,6 +63,7 @@ interface AdminProductFormData {
   price: string;
   comparePrice: string;
   stock: string;
+  additionalInfo?: string;
   description: string;
   categoryId: string;
   images: string[];
@@ -75,6 +78,7 @@ const initialFormData: AdminProductFormData = {
   price: "",
   comparePrice: "",
   stock: "",
+  additionalInfo: "",
   description: "",
   categoryId: "",
   images: [],
@@ -93,7 +97,7 @@ export default function AdminProducts() {
   const [formData, setFormData] = useState<AdminProductFormData>(initialFormData);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [deleteProductId, setDeleteProductId] = useState<string | null>(null);
+  
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -167,9 +171,25 @@ export default function AdminProducts() {
     fetchProducts();
   }, []);
 
+  const filterProducts = useCallback(() => {
+    let filtered = products.filter(
+      (p) =>
+        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.sku.toLowerCase().includes(searchTerm.toLowerCase()),
+    );
+
+    if (stockFilter === "low") {
+      filtered = filtered.filter((p) => p.stock > 0 && p.stock < 10);
+    } else if (stockFilter === "out") {
+      filtered = filtered.filter((p) => p.stock === 0);
+    }
+
+    setFilteredProducts(filtered);
+  }, [products, searchTerm, stockFilter]);
+
   useEffect(() => {
     filterProducts();
-  }, [products, searchTerm, stockFilter]);
+  }, [filterProducts]);
 
   const fetchCategories = async () => {
     try {
@@ -259,21 +279,7 @@ const removeImage = (index: number) => {
     images: prev.images.filter((_, i) => i !== index),
   }));
 }; 
-  const filterProducts = () => {
-    let filtered = products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.sku.toLowerCase().includes(searchTerm.toLowerCase()),
-    );
-
-    if (stockFilter === "low") {
-      filtered = filtered.filter((p) => p.stock > 0 && p.stock < 10);
-    } else if (stockFilter === "out") {
-      filtered = filtered.filter((p) => p.stock === 0);
-    }
-
-    setFilteredProducts(filtered);
-  };
+  
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -319,6 +325,7 @@ const removeImage = (index: number) => {
         colors: formData.colors
           ? formData.colors.split(",").map((color) => color.trim())
           : [],
+        additionalInfo: formData.additionalInfo || undefined,
       };
 
       const url = editingProduct
@@ -376,6 +383,7 @@ const handleEdit = (product: Product) => {
     comparePrice: product.comparePrice || "",
     stock: product.stock.toString(),
     description: product.description || "",
+    additionalInfo: product.additionalInfo || "",
     categoryId: product.categoryId,
     images: product.images || [],
     tags: product.tags.join(", "),
@@ -569,6 +577,18 @@ const handleEdit = (product: Product) => {
                 />
               </div>
 
+              <div>
+                <label className="text-sm font-medium">Would you like to add any other thing?</label>
+                <textarea
+                  value={formData.additionalInfo}
+                  onChange={(e) =>
+                    setFormData({ ...formData, additionalInfo: e.target.value })
+                  }
+                  placeholder="Enter any extra product information or notes..."
+                  className="w-full px-3 py-2 border rounded-md text-sm min-h-[80px]"
+                />
+              </div>
+
              <div className="space-y-2">
   <label className="text-sm font-medium">
     Upload Product Images
@@ -590,11 +610,12 @@ const handleEdit = (product: Product) => {
         className="relative border rounded-lg overflow-hidden"
       >
         <div className="relative w-full h-32 bg-slate-100">
-          <img
+          <Image
             src={img}
             alt={`Preview ${index}`}
-            className="w-full h-32 object-cover"
-            loading="lazy"
+            fill
+            className="object-cover"
+            priority={false}
           />
         </div>
         <button
@@ -779,6 +800,9 @@ const handleEdit = (product: Product) => {
                       Stock
                     </th>
                     <th className="text-left py-3 px-4 font-semibold text-sm">
+                      Additional Info
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-sm">
                       Status
                     </th>
                     <th className="text-left py-3 px-4 font-semibold text-sm">
@@ -818,6 +842,9 @@ const handleEdit = (product: Product) => {
                         >
                           {product.stock}
                         </span>
+                      </td>
+                      <td className="py-3 px-4 text-sm text-gray-700">
+                        {product.additionalInfo || "-"}
                       </td>
                       <td className="py-3 px-4">
                         <Badge

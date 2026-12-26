@@ -8,17 +8,19 @@ export async function GET() {
     
     const categories = await prisma.category.findMany({
       where: { isActive: true },
-      include: {
-        _count: {
-          select: { products: true },
-        },
-      },
       orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        image: true,
+        _count: { select: { products: true } },
+      },
     })
 
     return NextResponse.json(categories, {
       headers: {
-        'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+        'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=3600',
       },
     })
   } catch (error) {

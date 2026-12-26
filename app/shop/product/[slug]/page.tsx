@@ -14,13 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCart } from '@/lib/store/cartStore'
-import {
-  Star,
-  ShoppingCart,
-  Check,
-  ChevronRight,
-  AlertCircle,
-} from 'lucide-react'
+import { ShoppingCart, Check, ChevronRight, AlertCircle } from 'lucide-react'
 import Link from 'next/link'
 
 interface ProductDetail extends Product {
@@ -55,6 +49,7 @@ export default function ProductPage() {
         if (!detailRes.ok) throw new Error('Product not found')
 
         const detail = await detailRes.json()
+        // server returns only necessary fields now
         setProduct(detail.product)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'An error occurred')
@@ -261,30 +256,7 @@ export default function ProductPage() {
               </h1>
 
 
-              <div className="flex items-center gap-3 mb-6">
-                <div className="flex gap-1">
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      size={18}
-                      className={
-                        i < Math.round(product.avgRating)
-                          ? 'fill-yellow-400 text-yellow-400'
-                          : 'text-slate-300'
-                      }
-                    />
-                  ))}
-                </div>
-                <span className="text-sm text-slate-600">
-{product.reviewCount > 0 ? (
-  <>
-    {(product.avgRating ?? 0).toFixed(1)} ({product.reviewCount} reviews)
-  </>
-) : (
-  "No reviews yet"
-)}
-                </span>
-              </div>
+              {/* Reviews removed from product detail */}
 
             
               <p className="text-slate-400 mb-6 leading-relaxed">
