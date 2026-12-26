@@ -10,8 +10,21 @@ export async function GET(
 
     const product = await prisma.product.findUnique({
       where: { slug },
-      include: {
-        category: true,
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        price: true,
+        comparePrice: true,
+        sku: true,
+        stock: true,
+        images: true,
+        tags: true,
+        sizes: true,
+        colors: true,
+        categoryId: true,
+        createdAt: true,
       },
     })
 
@@ -25,6 +38,7 @@ export async function GET(
     const reviews = await prisma.review.findMany({
       where: { productId: product.id, isApproved: true },
       orderBy: { createdAt: 'desc' },
+      select: { id: true, rating: true, comment: true, createdAt: true },
     })
 
     const avgRating =
@@ -39,7 +53,7 @@ export async function GET(
         isActive: true,
       },
       take: 4,
-      include: { category: true },
+      select: { id: true, name: true, slug: true, price: true, images: true },
     })
 
     return NextResponse.json(
@@ -52,7 +66,7 @@ export async function GET(
       },
       {
         headers: {
-          'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+          'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=60',
         },
       }
     )

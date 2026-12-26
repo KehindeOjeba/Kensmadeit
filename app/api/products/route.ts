@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
 
-export const dynamic = 'force-dynamic'
-
 export async function GET(request: NextRequest) {
   try {
     // Test connection
@@ -55,38 +53,54 @@ export async function GET(request: NextRequest) {
         orderBy = { createdAt: 'desc' }
     }
 
-    // tot count for pageeeee
+    // total count for pagination
     const total = await prisma.product.count({ where })
 
-  
+    // Only select the fields needed for listing to avoid transferring large blobs
     const products = await prisma.product.findMany({
       where,
       orderBy,
       skip,
       take: limit,
-      include: {
-        category: true,
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        price: true,
+        comparePrice: true,
+        stock: true,
+        images: true,
+        categoryId: true,
+        createdAt: true,
         _count: {
           select: { reviews: true },
         },
       },
     })
 
-    const productsWithRating = await Promise.all(
-      products.map(async (product) => {
-        const reviews = await prisma.review.findMany({
-          where: { productId: product.id, isApproved: true },
-        })
-        const avgRating =
-          reviews.length > 0
-            ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-            : 0
-        return {
-          ...product,
-          avgRating,
-        }
-      })
-    )
+    // Avoid N+1 by aggregating reviews for all returned products in one query
+    const productIds = products.map((p) => p.id)
+    const ratings =
+      productIds.length > 0
+        ? await prisma.review.groupBy({
+            by: ['productId'],
+            where: { productId: { in: productIds }, isApproved: true },
+            _avg: { rating: true },
+            _count: { _all: true },
+          })
+        : []
+
+    const ratingsByProduct: Record<string, { avg?: number | null; count: number }> = {}
+    ratings.forEach((r) => {
+      ratingsByProduct[r.productId] = { avg: r._avg.rating ?? null, count: r._count._all }
+    })
+
+    // Attach avgRating and reviewCount to products
+    const productsWithRating = products.map((p) => ({
+      ...p,
+      avgRating: ratingsByProduct[p.id]?.avg ?? 0,
+      reviewCount: ratingsByProduct[p.id]?.count ?? 0,
+    }))
 
     return NextResponse.json(
       {
@@ -100,7 +114,8 @@ export async function GET(request: NextRequest) {
       },
       {
         headers: {
-          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0',
+          // Allow short CDN caching, keep data reasonably fresh
+          'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=30',
         },
       }
     )

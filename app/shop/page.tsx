@@ -6,7 +6,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ChevronDown, ShoppingCart, Star } from 'lucide-react'
+import { ChevronDown, ShoppingCart } from 'lucide-react'
 import { useCart } from '@/lib/store/cartStore'
 import ProductCard from '@/components/ProductCard'
 import AnimatedCart from '@/components/home/AnimatedCart'
@@ -95,8 +95,10 @@ function ShopPageContent()  {
       while (retries > 0 && !success) {
         try {
           const params = new URLSearchParams({
-            limit: '1000',
+            // sensible default page size for fast responses
+            limit: '24',
             sort: sortBy,
+            page: '1',
           })
 
           if (selectedCategory) {
@@ -107,13 +109,12 @@ function ShopPageContent()  {
             params.append('search', searchQuery)
           }
 
-          const res = await fetch(`/api/products?${params}`, { cache: 'no-store' })
+          const res = await fetch(`/api/products?${params}`)
           if (!res.ok) throw new Error(`Failed to fetch products: ${res.status}`)
 
           const data = await res.json()
 
           setProducts(Array.isArray(data.products) ? data.products : [])
-          await fetchCategories()
           setError(null)
           success = true
         } catch (err) {
@@ -363,52 +364,55 @@ function ShopPageContent()  {
                     <div
                       key={product.id}
                       data-testid="product-card"
-                      className="bg-white rounded-lg shadow-sm transition-transform duration-200 ease-out hover:shadow-lg active:scale-[0.98] active:shadow-lg overflow-hidden group"
+                      className="bg-white rounded-lg shadow-sm transition-transform duration-200 ease-out hover:shadow-lg active:scale-[0.98] active:shadow-lg overflow-hidden group relative"
                     >
-                      <Link href={`/shop/product/${product.slug}`}>
-                        <div className="relative h-48 bg-slate-100 overflow-hidden">
+                      {product.stock === 0 ? (
+                        <div className="relative h-80 md:h-50 bg-slate-100 overflow-hidden pointer-events-none">
                           <Image
                             src={product.images[0] || '/placeholder.png'}
                             alt={product.name}
                             fill
-                            className="object-cover group-hover:scale-105 transition-transform duration-300"
+                            className="object-cover"
                           />
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <span className="text-lg font-bold text-white bg-red-600 px-3 py-1 rounded">Sold Out</span>
+                          </div>
                         </div>
-                      </Link>
+                      ) : (
+                        <Link href={`/shop/product/${product.slug}`}>
+                          <div className="relative h-80 md:h-50 bg-slate-100 overflow-hidden">
+                            <Image
+                              src={product.images[0] || '/placeholder.png'}
+                              alt={product.name}
+                              fill
+                              className="object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          </div>
+                        </Link>
+                      )}
 
-                      <div className="p-4">
-                        <div className="mb-2">
+                      <div className="p-2.5">
+                        <div className="mb-1">
                           <span className="inline-block bg-orange-100 text-orange-700 text-xs font-medium px-2.5 py-0.5 rounded">
                             {product.category?.name}
                           </span>
                         </div>
 
-                        <Link href={`/shop/product/${product.slug}`}>
-                          <h3 className="text-sm font-semibold text-slate-900 hover:text-orange-600 line-clamp-2 mb-2">
+                        {product.stock === 0 ? (
+                          <h3 className="text-sm font-semibold text-orange-600 line-clamp-2 mb-1">
                             {product.name}
                           </h3>
-                        </Link>
+                        ) : (
+                          <Link href={`/shop/product/${product.slug}`}>
+                            <h3 className="text-sm font-semibold text-orange-600  hover:text-slate-900 line-clamp-2 mb-1">
+                              {product.name}
+                            </h3>
+                          </Link>
+                        )}
 
-                        <div className="flex items-center gap-1 mb-3">
-                          <div className="flex gap-0.5">
-                            {[...Array(5)].map((_, i) => (
-                              <Star
-                                key={i}
-                                size={14}
-                                className={
-                                  i < Math.round(product.avgRating || 0)
-                                    ? 'fill-yellow-400 text-yellow-400'
-                                    : 'text-slate-300'
-                                }
-                              />
-                            ))}
-                          </div>
-                          <span className="text-xs text-slate-600">
-                            ({product._count?.reviews || 0})
-                          </span>
-                        </div>
+                        {/* Star rating removed for shop listing */}
 
-                        <div className="flex items-center gap-2 mb-4">
+                        <div className="flex items-center gap-2 mb-1">
                           <span className="text-lg font-bold text-slate-900" data-testid="product-price">
                             ₦{parseFloat(String(product.price)).toLocaleString('en-NG', {
                               maximumFractionDigits: 0,
@@ -423,14 +427,18 @@ function ShopPageContent()  {
                           )}
                         </div>
 
-                        {product.stock > 0 ? (
-                          <p className="text-xs text-green-600 font-medium mb-3">
-                            In Stock ({product.stock} available)
+                        {product.stock === 0 ? (
+                          <div className="relative mb-3">
+                            <div className="absolute inset-0 flex items-center justify-center bg-white/60 z-10">
+                              <span className="text-lg font-bold text-red-600">Sold Out</span>
+                            </div>
+                          </div>
+                        ) : product.stock <= 3 ? (
+                          <p className="text-xs text-yellow-600 font-medium mb-3">
+                            Only {product.stock} left
                           </p>
                         ) : (
-                          <p className="text-xs text-red-600 font-medium mb-3">
-                            Out of Stock
-                          </p>
+                          <p className="text-xs text-green-600 font-medium mb-3">Available</p>
                         )}
 
                         <Button
@@ -446,9 +454,7 @@ function ShopPageContent()  {
                   ))}
                 </div>
 
-                <div className="mb-2 text-sm text-slate-500">
-                  Tap a product card to view details or use Add to Cart for a quick purchase.
-                </div>
+                
               </>
             )}
 
